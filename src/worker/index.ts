@@ -83,6 +83,19 @@ export function stopWorker() {
   running = false;
 }
 
+/**
+ * Mode satu kali untuk cron/CLI: pulihkan job basi lalu proses semua job
+ * yang siap sampai antrean kosong, kemudian selesai.
+ */
+export async function runWorkerOnce(): Promise<number> {
+  await recoverStaleJobs().catch((e) =>
+    logger.error("recover stale gagal", { error: safeErrorSummary(e) }),
+  );
+  let processed = 0;
+  while (await tick()) processed++;
+  return processed;
+}
+
 export async function startWorker() {
   logger.info("worker dimulai", { workerId: WORKER_ID, pollMs: POLL_INTERVAL_MS });
   while (running) {

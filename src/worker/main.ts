@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import { startWorker, stopWorker } from "@/worker";
+import { runWorkerOnce, startWorker, stopWorker } from "@/worker";
 
 /**
  * Entry point proses worker: `npm run worker` (lihat Dockerfile/compose).
@@ -15,7 +15,19 @@ process.on("SIGTERM", () => {
   setTimeout(() => process.exit(0), 10_000).unref();
 });
 
-startWorker().catch((err) => {
-  console.error("worker fatal", err instanceof Error ? err.name : "unknown");
-  process.exit(1);
-});
+if (process.argv.includes("--once")) {
+  runWorkerOnce()
+    .then((processed) => {
+      console.log(`worker --once selesai: ${processed} job diproses`);
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("worker fatal", err instanceof Error ? err.name : "unknown");
+      process.exit(1);
+    });
+} else {
+  startWorker().catch((err) => {
+    console.error("worker fatal", err instanceof Error ? err.name : "unknown");
+    process.exit(1);
+  });
+}
