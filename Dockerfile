@@ -40,5 +40,6 @@ RUN mkdir -p /app/data/storage && chown -R node:node /app
 USER node
 EXPOSE 3000
 
-# Default: server Next.js. Worker & migrasi memakai image yang sama dengan command berbeda.
-CMD ["node", "server.js"]
+# Default: server Next.js + worker antrean dalam satu container.
+# Worker & migrasi tetap bisa dijalankan terpisah dengan command berbeda.
+CMD ["node", "scripts/start-server.mjs"]
