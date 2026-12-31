@@ -1,0 +1,78 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: webmail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-webmail}
+      POSTGRES_DB: webmail
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U webmail -d webmail"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  migrate:
+    build: .
+    image: webmail-app:latest
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://webmail:${POSTGRES_PASSWORD:-webmail}@db:5432/webmail
+    command: ["tsx", "scripts/migrate.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build: .
+    image: webmail-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://webmail:${POSTGRES_PASSWORD:-webmail}@db:5432/webmail
+      STORAGE_LOCAL_ROOT: /app/data/storage
+    volumes:
+      - storage_data:/app/data/storage
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    image: webmail-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://webmail:${POSTGRES_PASSWORD:-webmail}@db:5432/webmail
+      STORAGE_LOCAL_ROOT: /app/data/storage
+    command: ["tsx", "src/worker/main.ts"]
+    volumes:
+      - storage_data:/app/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  storage_data:
